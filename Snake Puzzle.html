@@ -1,0 +1,318 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Snake Puzzle</title>
+<meta name="claude:search" content="A relaxing tap-away snake maze puzzle. Tap snakes whose path is clear until the board is empty, with three lives, hints, growing levels, daily challenges and monthly trophies. Calm minimalist board.">
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#f3f8ff;--card:#ffffff;--ink:#22304f;--mute:#66749a;--dot:#2b5059;--hit:#ff5c70;--hint:#0b7a6e;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box}
+body{min-height:100vh;margin:0;background:var(--bg);color:var(--ink);font:16px Lexend,system-ui,sans-serif;text-align:center}
+main{max-width:520px;margin:auto;padding:14px}
+header,nav{display:flex;justify-content:space-between;align-items:center;gap:8px}
+h1{font-size:20px;margin:0}
+button{box-shadow:0 1px 5px #22304f26;font:inherit;color:var(--ink);background:var(--card);border:0;border-radius:12px;padding:10px 14px;cursor:pointer}
+button:disabled{opacity:.35;cursor:default}
+nav{flex-wrap:wrap;justify-content:center;margin-top:12px}
+#lives{color:var(--hit);font-size:22px;letter-spacing:3px;margin:8px 0}
+#wrap{position:relative;background:var(--card);border-radius:20px;padding:10px}
+#view{overflow:hidden;position:relative;touch-action:none;cursor:grab}
+#cheer{position:fixed;left:50%;top:130px;translate:-50% -50%;z-index:10;pointer-events:none;width:min(80vw,320px);padding:16px;border-radius:20px;background:#fff;border:3px solid #e9a400;color:#22304f;font-weight:600;box-shadow:0 14px 40px #22304f55;animation:pop .4s}
+#cheer b{display:block;font-size:34px;color:#e9a400}
+#board{-webkit-tap-highlight-color:transparent;display:block;transform-origin:0 0;touch-action:none}
+.a{cursor:pointer;color:var(--c);outline:0}
+.a path{fill:none;stroke:currentColor;stroke-width:6;stroke-linecap:round;stroke-linejoin:round}
+.a .touch{stroke:transparent;stroke-width:9}
+.a .skin{stroke:#fff5;stroke-width:1.6}
+.a circle,.a ellipse{fill:currentColor}.a .w{fill:#fff}.a .k{fill:#07131a}.a .t{stroke:var(--hit);stroke-width:.8}
+.a.gone .w{fill:#ffd978}
+#say{min-height:24px;margin:0 0 8px;font-weight:600;color:var(--hint)}
+.a:focus-visible{color:#fff}
+.a.bad{color:var(--hit)}
+.a.hint{filter:drop-shadow(0 0 3px var(--hint));animation:p .7s infinite alternate}
+.a.gone{pointer-events:none}
+.a .tongue{opacity:.9}
+@keyframes flick{0%,70%,82%,100%{opacity:0}74%,90%{opacity:1}}
+@media (prefers-reduced-motion:reduce){.a .tongue{animation:none}}
+.a.nap path,.a.nap ellipse{opacity:.75}
+.a.nap .tongue{display:none}
+.lost{opacity:.2;filter:grayscale(1)}
+.a.shake{animation:sh .12s 4}
+@keyframes sh{50%{transform:translate(1.2px,-1.2px)}}
+#say.pop{animation:pop .5s}
+@keyframes pop{from{transform:scale(.5);opacity:0}}
+@media (prefers-reduced-motion:reduce){.a.shake,#say.pop{animation:none}}
+#scores{display:flex;gap:8px;margin-bottom:8px}
+#scores div,.card div{flex:1;background:var(--card);border-radius:12px;padding:5px;font-size:12px;color:var(--mute);box-shadow:0 1px 5px #22304f26}
+#scores b,.card b{display:block;font-size:20px;color:var(--ink)}
+.card{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%}
+.stars{font-size:36px;color:#e9a400;letter-spacing:4px}
+#moving{position:absolute;left:0;top:0;pointer-events:none;overflow:visible;transform-origin:0 0}
+#board,#moving{will-change:transform}
+.a>path:not(.touch){pointer-events:none}
+.a .touch{pointer-events:stroke}
+.a.gone .touch{pointer-events:none}
+.record{background:#fff1c2;border:2px solid #e9a400;border-radius:16px;padding:10px;font-weight:600;animation:pop .6s}
+.panel{justify-content:safe center!important}
+@keyframes p{to{opacity:.35}}
+@media (prefers-reduced-motion:reduce){.a.hint{animation:none}}
+.panel{position:absolute;inset:0;background:var(--card);border-radius:20px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:12px;padding:16px;overflow:auto}
+.panel[hidden]{display:none}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;width:100%}
+.cal button{padding:8px 0;background:var(--bg)}
+.cal button.done{background:var(--hint);color:var(--card)}
+p{margin:0;color:var(--mute)}
+
+</style>
+</head>
+<body>
+<main>
+<header><h1 id="title"></h1><button id="daily">Daily challenge</button></header>
+<div id="lives" aria-live="polite"></div>
+<div id="say" aria-live="polite"></div>
+<div id="scores"><div>Score<b id="score">0</b></div><div>Combo<b id="combo">x1</b></div><div>Best<b id="top">0</b></div></div>
+<div id="wrap"><div id="view"><svg id="board" aria-label="Snake maze"></svg><svg id="moving" aria-hidden="true"></svg></div><div class="panel" id="panel" hidden></div></div>
+<nav><button id="prev">Previous</button><button id="out" aria-label="Zoom out">−</button><button id="fit">Fit</button><button id="in" aria-label="Zoom in">+</button><button id="eagle"></button><button id="retry">Restart</button><button id="snd">Sound on</button></nav>
+<p style="margin-top:12px">Tap a snake whose way out is clear. Numbered snakes sleep until enough others escape. The golden snake wins back an egg. Numbered rocks crumble as snakes escape. Stuck? Call the eagle, then tap a snake. Drag to move the board. Pinch, use the wheel or tap + and − to zoom.</p>
+</main>
+<script>
+const $=id=>document.getElementById(id),D=[[1,0],[0,1],[-1,0],[0,-1]],NS='http://www.w3.org/2000/svg';
+let save={level:1,done:{}};
+try{Object.assign(save,JSON.parse(localStorage.getItem('arrowpuzzle'))||{})}catch(e){}
+const store=()=>{try{localStorage.setItem('arrowpuzzle',JSON.stringify(save))}catch(e){}};
+let W,H,arrows,occ,lives,day=null,level=save.level,game=0;
+
+function rng(a){return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function ray(x,y,d){const r=[];for(x+=D[d][0],y+=D[d][1];x>=0&&y>=0&&x<W&&y<H;x+=D[d][0],y+=D[d][1])r.push(y*W+x);return r}
+
+// Each new arrow has a clear exit past the earlier ones, so removing in reverse order always solves it.
+function generate(seed){
+  const R=rng(seed),mix=a=>{for(let i=a.length-1;i>0;i--){const j=R()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+  occ=Array(W*H).fill(null);arrows=[];let open=[];
+  for(let pass=0;pass<3;pass++)for(const h of mix([...occ.keys()])){
+    if(occ[h])continue;
+    const x=h%W,y=h/W|0;
+    for(const d of mix([0,1,2,3])){
+      const out=ray(x,y,d);
+      if(out.some(c=>occ[c]))continue;
+      const bx=x-D[d][0],by=y-D[d][1],b=by*W+bx;
+      if(bx<0||by<0||bx>=W||by>=H||occ[b])continue;
+      // Of several body shapes, keep the one that blocks the most open exits.
+      const no=new Set(out),want=new Set(open.flat());
+      let cells,best=-1;
+      for(let n=0,tries=Math.min(40,Math.round(12*hard()));n<tries;n++){
+        const long=arrows.length<5,t=[h,b],max=long?20:2+(R()*5|0);
+        while(t.length<max){
+          const c=t[t.length-1],cx=c%W,cy=c/W|0;
+          const next=mix([0,1,2,3]).map(k=>[cx+D[k][0],cy+D[k][1]])
+            .filter(([i,j])=>i>=0&&j>=0&&i<W&&j<H).map(([i,j])=>j*W+i)
+            .find(v=>!occ[v]&&!no.has(v)&&!t.includes(v));
+          if(next===undefined)break;
+          t.push(next);
+        }
+        const score=t.filter(c=>want.has(c)).length*3+(long?t.length*2:0)+R();
+        if(score>best){best=score;cells=t}
+      }
+      const a={cells:cells.reverse(),d,x,y,alive:true};
+      cells.forEach(c=>occ[c]=a);arrows.push(a);open=open.filter(p=>!p.some(c=>occ[c]));open.push(out);
+      break;
+    }
+  }
+}
+const pt=c=>[c%W*10+5,(c/W|0)*10+5];
+const el=(tag,at,parent)=>{const e=document.createElementNS(NS,tag);for(const k in at)e.setAttribute(k,at[k]);parent.appendChild(e);return e};
+
+const rep=(n,f)=>Array.from({length:n},(_,i)=>f(i)).join('');
+const leaf=(x,y,a,c)=>`<path transform="translate(${x} ${y}) rotate(${a})" fill="${c}" d="M0 0Q40 -38 100 0Q40 38 0 0"/>`;
+const SCENES=[
+['jungle','#2c7a45','#062411','#0d2c19',rep(9,i=>`<path d="M${i*50} 0q30 ${40+i%3*40} 0 ${90+i%4*45}" stroke="#4fae5c" stroke-width="4" fill="none"/>`+leaf(i*50,70+i%4*40,60+i*25,'#3f9e4d'))+rep(12,i=>leaf(i%2?400:0,330+i*40,(i%2?180:0)+(i%3-1)*35,i%3?'#2f8a40':'#57b85a'))+rep(9,i=>leaf(i*50,810,-90+(i%3-1)*30,'#48a84f'))],
+['water','#1593bd','#04203f','#082b47',rep(4,i=>`<path fill="#fff" opacity=".07" d="M${40+i*100} 0l50 0l-90 800l-60 0z"/>`)+rep(9,i=>`<path d="M0 ${40+i*92}q50 -22 100 0t100 0t100 0t100 0" stroke="#9fe8ff" stroke-width="3" opacity=".35" fill="none"/>`)+rep(26,i=>`<circle cx="${i*97%400}" cy="${i*157%800}" r="${3+i%5*2}" fill="none" stroke="#d4f6ff" opacity=".55"/>`)+rep(9,i=>`<path d="M${i*48+8} 800q-25 -45 0 -80t0 -70" stroke="#2fbf8f" stroke-width="7" fill="none"/>`)],
+['cave','#5a466b','#0e0a14','#1d1628',rep(10,i=>`<path fill="${i%2?'#2a1f33':'#3d2f4a'}" d="M${i*42-20} 0h60l-30 ${70+i*53%110}z"/><path fill="${i%2?'#3d2f4a':'#2a1f33'}" d="M${i*42-20} 800h70l-35 -${60+i*71%120}z"/>`)+rep(12,i=>`<path fill="${i%2?'#6ff0e0':'#d58bff'}" opacity=".8" d="M${i%2?385:15} ${200+i*48}l9 14l-9 22l-9 -22z"/>`)]];
+function scene(n){const[name,top,low,card,art]=SCENES[n%3];
+  const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 800" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="g" x2="0" y2="1"><stop stop-color="${top}"/><stop offset="1" stop-color="${low}"/></linearGradient></defs><rect width="400" height="800" fill="url(#g)"/>${art}</svg>`;
+  
+  $('wrap').style.background='transparent';
+  return name}
+// 5% harder per level, levelling off with the snake cap at level 34.
+const hard=()=>1.05**((day?10:Math.min(level,34))-1);
+function start(){
+  game++;
+  const theme=(day?+day.slice(-2)-1:level-1)%3;
+  // Exactly two more snakes each level; any subset of a solvable board stays solvable.
+  const want=day?60:Math.min(Math.round(40*1.05**(level-1)),200),seed=day?+day.replace(/-/g,''):level*7919;
+  for(let k=0;k<40;k++){W=H=Math.ceil(Math.sqrt(want*5.5+60))+k;generate(seed+k);if(arrows.length>=want)break}
+  arrows.splice(want).forEach(a=>a.cells.forEach(c=>occ[c]=null));
+  // The whole board fits at first; drag and zoom to look closer.
+  const side=Math.min($('view').clientWidth,Math.max(300,innerHeight-300));$('view').style.height=$('board').style.height=$('board').style.width=side+'px';z=1;px=py=0;const top2=$('moving');top2.style.width=top2.style.height=side+'px';settle();
+  lives=3;score=maxCombo=streak=0;oldBest=(save.best||{})[key()]||0;broke=false;eagles=2;aiming=false;eagleUI();last='';$('panel').hidden=true;
+  const svg=$('board');svg.innerHTML='';$('moving').innerHTML='';$('moving').setAttribute('viewBox',`-4 -4 ${W*10+8} ${H*10+8}`);svg.setAttribute('viewBox',`-4 -4 ${W*10+8} ${H*10+8}`);
+  el('defs',{},svg).innerHTML='<pattern id="scales" width="1.3" height="1.1" patternUnits="userSpaceOnUse"><path d="M0 .55Q.65 1.35 1.3 .55M-.65 0Q0 .8 .65 0Q1.3 .8 1.95 0" fill="none" stroke="#000" stroke-opacity=".5" stroke-width=".18"/><path d="M.3 .45Q.65 .2 1 .45" fill="none" stroke="#fff" stroke-opacity=".3" stroke-width=".16"/></pattern><radialGradient id="round" cx=".42" cy=".38" r=".65"><stop stop-color="#fff" stop-opacity=".28"/><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".6"/></radialGradient>';
+  for(let i=0;i<W*H;i++){const[x,y]=pt(i);el('circle',{cx:x,cy:y,r:.45,fill:'#22304f26'},svg)}
+  const total=arrows.length,naps=level<2&&!day?0:Math.round(2*hard());
+  for(let k=0;k<naps;k++){const i=3+k*((total-8)/naps|0);arrows[i].sleep=Math.min(total-1-i,Math.round((5+k*3%9)*hard()))}
+  arrows[total-7].gold=true;
+  for(const a of arrows){
+    a.g=el('g',{class:'a',style:a.gold?'--c:#ffc400':'--c:'+['#4ed66a','#ff6b45','#35b8f0','#b574ff','#ff9f2e','#ff5fa2'][arrows.indexOf(a)%6],tabindex:0,role:'button','aria-label':'Snake heading '+['right','down','left','up'][a.d]},svg);
+    const P=a.cells.map(pt),[hx,hy]=P[P.length-1],[dx,dy]=D[a.d];
+    a.len=(P.length-1)*10;a.exit=ray(a.x,a.y,a.d).length*10+a.len+20;
+    const body='M'+P.join('L');
+    el('path',{d:body,class:'touch'},a.g);
+    // Round the bends, then add a slither wave that fades out at the head.
+    const S=[P[0]],line=to=>{const s=S[S.length-1],n=Math.ceil(Math.hypot(to[0]-s[0],to[1]-s[1])/2);for(let k=1;k<=n;k++)S.push([s[0]+(to[0]-s[0])*k/n,s[1]+(to[1]-s[1])*k/n])};
+    for(let k=1;k<P.length-1;k++){const c=P[k],toward=q=>[c[0]+Math.sign(q[0]-c[0])*5,c[1]+Math.sign(q[1]-c[1])*5],A=toward(P[k-1]),B=toward(P[k+1]);line(A);
+      for(let m=1;m<=5;m++){const t=m/5,u=1-t;S.push([u*u*A[0]+2*u*t*c[0]+t*t*B[0],u*u*A[1]+2*u*t*c[1]+t*t*B[1]])}}
+    line(P[P.length-1]);
+    const D2=[0];for(let k=1;k<S.length;k++)D2.push(D2[k-1]+Math.hypot(S[k][0]-S[k-1][0],S[k][1]-S[k-1][1]));
+    const G=D2[D2.length-1],Q=S.map((p,k)=>{const b=S[k-1]||p,c=S[k+1]||p,nx=b[1]-c[1],ny=c[0]-b[0],m=Math.hypot(nx,ny)||1,rest=G-D2[k],w=.6*Math.sin(rest*.6)*Math.min(1,rest/7);return[+(p[0]+nx/m*w).toFixed(1),+(p[1]+ny/m*w).toFixed(1)]});
+    a.len=Q.slice(1).reduce((s,p,k)=>s+Math.hypot(p[0]-Q[k][0],p[1]-Q[k][1]),0);a.exit=ray(a.x,a.y,a.d).length*10+a.len+20;
+    a.g.querySelector('.touch').setAttribute('d','M'+Q.join('L'));
+    const run='M'+Q.join('L')+`L${hx+dx*a.exit},${hy+dy*a.exit}`,dark='#17120a',kind=arrows.indexOf(a)%3;
+    const taper=[[0,1.8],[6,5.8]];
+    const layers=[...taper.map(([s,w])=>[s,w*.38+.7,dark]),...taper.map(([s,w])=>[s,w*.38,'currentColor']),
+      [[5,1.6,'#2a1a0bcc','1.6 2.4'],[5,1.1,'#21160ae0','.2 3'],[5,2.4,'#f1e3b0cc','.8 3.6','butt']][kind]];
+    a.layers=layers.map(([skip,w,c,pat,cap,shift])=>{
+      const n=Math.max(a.len-skip,1);let dash=n+' 9999';
+      if(pat){const[on,off]=pat.split(' ').map(Number),list=[];for(let u=0;u<n;u+=on+off){const v=.65+.7*Math.abs(Math.sin(u*12.9+arrows.indexOf(a)));list.push(+(on*v).toFixed(2),+(off*(1.65-v*.65)).toFixed(2))}list[list.length-1]=9999;dash=list.join(' ')}
+      return{skip,p:el('path',{d:run,transform:shift||'','stroke-dasharray':dash,'stroke-dashoffset':-skip,style:`stroke:${c};stroke-width:${w};stroke-linecap:${cap||'round'}`},a.g)}});
+    a.head=el('g',{},a.g);const f=el('g',{transform:`translate(${hx} ${hy}) rotate(${a.d*90}) scale(.52)`},a.head);
+    el('path',{class:'tongue',d:'M6 0Q7.8 .5 8.8 0L10.4 -1.3M8.8 0L10.4 1.3',style:`stroke:#d92b45;stroke-width:.55;animation-delay:-${arrows.indexOf(a)%23*.3}s`},f);
+    const skull='M-3.6 -2.4C-1.8 -2.4 -1 -4.2 1.4 -3.9C3.8 -3.5 6.6 -2.3 6.9 0C6.6 2.3 3.8 3.5 1.4 3.9C-1 4.2 -1.8 2.4 -3.6 2.4Z';
+    el('path',{d:skull,style:`fill:currentColor;stroke:${dark};stroke-width:.6`},f);
+    
+    
+    
+    
+    for(const k of[-1,1]){
+      el('circle',{cx:2.4,cy:k*2.4,r:.85,style:'fill:#b9831c;stroke:#140d06;stroke-width:.35'},f);el('ellipse',{cx:2.45,cy:k*2.4,rx:.65,ry:.22,style:'fill:#000'},f);}
+    if(a.sleep){a.g.classList.add('nap');const[x,y]=pt(a.cells[a.cells.length>>1]);a.badge=el('g',{},a.g);
+      el('circle',{cx:x,cy:y,r:4.2,style:'fill:#1d2540;stroke:#fff;stroke-width:.6'},a.badge);
+      el('text',{x,y:y+2,'text-anchor':'middle',style:'fill:#fff;font:700 5.6px sans-serif'},a.badge).textContent=a.sleep}
+    a.g.onclick=()=>tap(a);
+    a.g.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();tap(a)}};
+  }
+  const place=scene(day?+day.slice(-2)-1:level-1);
+  // A rock crumbles no later than the first snake that must cross it in the solving order, so no board can jam.
+  const R=rng(level*31+(day?+day.slice(-2):0)),spots=[];
+  for(let c=0;c<W*H;c++){if(occ[c])continue;let m=99;arrows.forEach((q,i)=>{if(ray(q.x,q.y,q.d).includes(c))m=Math.min(m,total-1-i)});if(m<99&&m>=3)spots.push([c,m])}
+  rocks=[];for(let k=Math.round(3*hard());k&&spots.length;k--){const[c,m]=spots.splice(R()*spots.length|0,1)[0],[x,y]=pt(c),o={rock:true,c,k:Math.min(m,Math.round((4+R()*8)*hard()))};
+    o.g=el('g',{},svg);el('path',{d:`M${x-5} ${y+3}L${x-3.5} ${y-3.5}L${x+1} ${y-5}L${x+5} ${y-1}L${x+4} ${y+4}Z`,style:'fill:#8d939f;stroke:#4a505c;stroke-width:.7'},o.g);
+    o.label=el('text',{x,y:y+2,'text-anchor':'middle',style:'fill:#fff;font:700 5.6px sans-serif'},o.g);o.label.textContent=o.k;o.g.classList.add('rock');occ[c]=o;rocks.push(o)}
+  $('title').textContent=day?'Daily '+day:'Level '+level;
+  $('prev').disabled=!day&&level===1;
+  $('prev').textContent=day?'Back to levels':'Previous';
+  hud();arm();
+}
+const egg=ok=>`<svg width="26" height="32" viewBox="0 0 26 32" style="display:inline-block;margin:0 3px"><path d="M13 2C6 2 2 13 2 20a11 10 0 0 0 22 0C24 13 20 2 13 2Z" fill="${ok?'#ffe9a8':'#d5dae5'}" stroke="${ok?'#c98a12':'#8d96ab'}" stroke-width="2"/>${ok?'<circle cx="9" cy="14" r="2" fill="#7fbf4d"/><circle cx="17" cy="21" r="2.6" fill="#7fbf4d"/><circle cx="15" cy="9" r="1.4" fill="#7fbf4d"/>':'<path d="M2 17L8 13L11 20L16 13L19 19L24 16" fill="none" stroke="#56607a" stroke-width="2"/>'}</svg>`;
+let score=0,maxCombo=0;
+const key=()=>day||level;
+let oldBest=0,broke=false;
+function scoreCard(won){
+  if(won)score+=lives*100;
+  const record=score>oldBest;hud();
+  const freed=arrows.filter(a=>!a.alive).length,beat=record&&oldBest>0;
+  if(beat)setTimeout(()=>tune(523,659,784,1047,784,1047),900);
+  return `${beat?`<div class="record">👑🐍 Congratulations! You broke your own record!<br>Old best ${oldBest}, your new score is <b>${score}</b></div>`:''}<div class="stars" aria-label="${won?lives:0} of 3 stars">${[0,1,2].map(i=>won&&i<lives?'★':'☆').join('')}</div><div class="card"><div>Score<b>${score}</b></div><div>${record?'New best!':'Level best'}<b>${save.best[key()]||0}</b></div><div>Snakes freed<b>${freed}/${arrows.length}</b></div><div>Longest streak<b>${maxCombo}</b></div></div>${won?`<p>Includes ${lives*100} egg bonus</p>`:''}`}
+function hud(){
+  save.best=save.best||{};
+  if(score>(save.best[key()]||0)){save.best[key()]=score;store()}
+  if(!broke&&oldBest>0&&score>oldBest){broke=true;const run=game;setTimeout(()=>{if(run===game&&$('panel').hidden)praise(`👑 Record broken! You passed ${oldBest}`)},300)}
+  $('score').textContent=score;$('combo').textContent='x'+Math.max(1,Math.min(streak,5));$('top').textContent=(save.best||{})[key()]||0;$('lives').innerHTML=[0,1,2].map(i=>egg(i<lives)).join('');$('lives').setAttribute('aria-label',lives+' eggs left')}
+function move(a,t){a.layers.forEach(l=>l.p.setAttribute('stroke-dashoffset',-(t+l.skip)));a.head.setAttribute('transform',`translate(${D[a.d][0]*t},${D[a.d][1]*t})`)}
+function animate(ms,step){const t0=performance.now();const f=now=>{const k=Math.min(1,(now-t0)/ms);step(k);if(k<1)requestAnimationFrame(f)};requestAnimationFrame(f)}
+const free=a=>!(a.sleep>0)&&ray(a.x,a.y,a.d).every(c=>!occ[c]);
+
+let rocks=[],idle,glow,streak=0,last='',sound=true,audio;
+const say=m=>$('say').textContent=m;
+function beep(f,delay=0){if(!sound)return;try{audio=audio||new AudioContext();audio.resume();const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime+delay;o.frequency.value=f;g.gain.setValueAtTime(.08,t);g.gain.exponentialRampToValueAtTime(.001,t+.15);o.connect(g).connect(audio.destination);o.start(t);o.stop(t+.16)}catch(e){}}
+function arm(){clearTimeout(idle);clearTimeout(glow);say('');if(arrows)arrows.forEach(a=>a.g&&a.g.classList.remove('hint'));
+idle=setTimeout(()=>{const open=arrows.filter(a=>a.alive&&free(a));if(!open.length||!lives||!$('panel').hidden)return;
+beep(440);say(open.length===1?'🐍 Stuck? 1 snake can escape!':`🐍 Stuck? ${open.length} snakes can escape!`);},10000)}
+function noise(d,f,type,v){if(!sound)return;try{audio=audio||new AudioContext();audio.resume();const n=audio.sampleRate*d|0,b=audio.createBuffer(1,n,audio.sampleRate),x=b.getChannelData(0);for(let i=0;i<n;i++)x[i]=(Math.random()*2-1)*Math.min(1,i/(audio.sampleRate*.004))*Math.pow(1-i/n,1.5);const s=audio.createBufferSource(),q=audio.createBiquadFilter(),g=audio.createGain();s.buffer=b;q.type=type;q.frequency.value=f;g.gain.value=v;s.connect(q).connect(g).connect(audio.destination);s.start()}catch(e){}}
+const tune=(...fs)=>fs.forEach((f,i)=>beep(f,i*.11));
+// Wake the audio on the first touch, so the first sound is not late.
+addEventListener('pointerdown',()=>{if(!sound)return;try{audio=audio||new AudioContext();audio.resume()}catch(e){}},true);
+function praise(m){if(m!==last){say(last=m);$('cheer')?.remove();const c=document.createElement('div');c.id='cheer';c.innerHTML='<b>★ ★ ★</b>'+m;document.body.appendChild(c);setTimeout(()=>c.remove(),1600);const e=$('say');e.classList.remove('pop');void e.offsetWidth;e.classList.add('pop');tune(660,880,1175)}}
+document.addEventListener('click',e=>{if(e.target.closest('button'))beep(720)});
+let eagles=2,aiming=false;
+function eagleUI(){const b=$('eagle');b.textContent='🦅 Eagle x'+eagles;b.disabled=!eagles;b.style.outline=aiming?'3px solid #e9a400':''}
+// The eagle swoops to the chosen snake and lifts it off the board.
+function fly(a){const box=a.head.getBoundingClientRect(),to=[box.x+box.width/2,box.y+box.height/2],unit=$('board').getBoundingClientRect().width/(W*10+8),bird=document.createElement('div');
+  bird.textContent='🦅';bird.style.cssText='position:fixed;left:0;top:0;font-size:56px;z-index:9;pointer-events:none;margin:-34px 0 0 -30px';document.body.appendChild(bird);
+  noise(.5,2600,'bandpass',.3);tune(1900,1500,1200);
+  animate(1200,k=>{const inward=Math.min(1,k/.45),out=Math.max(0,(k-.45)/.55)**2,dx=out*(innerWidth-to[0]+80),dy=-out*(to[1]+80);
+    const x=k<.45?-60+(to[0]+60)*inward:to[0]+dx,y=k<.45?-60+(to[1]+60)*inward*inward:to[1]+dy;bird.style.transform=`translate(${x}px,${y}px)`;
+    a.g.setAttribute('transform',`translate(${dx/unit} ${dy/unit})`);a.g.style.opacity=1-out;if(k===1){bird.remove();a.g.remove()}})}
+function tap(a,auto){
+  if(!a.alive||!lives||!$('panel').hidden)return;
+  arm();
+  const carried=!auto&&aiming&&eagles>0;if(carried){aiming=false;eagles--;eagleUI()}
+  if(!carried&&a.sleep>0){say(`😴 This snake wakes after ${a.sleep} more escape${a.sleep>1?'s':''}`);tune(200,160);return}
+  if(!carried&&!free(a)){
+    a.waiting=true;
+    streak=0;hud();const hit=occ[ray(a.x,a.y,a.d).find(c=>occ[c])];
+    if(hit.rock){beep(90);noise(.15,300,'lowpass',.5);say('🪨 A rock is in the way!')}
+    else{noise(.7,5500,'highpass',.3);say('🐍 Hisssss!');hit.g.classList.add('shake');setTimeout(()=>hit.g.classList.remove('shake'),500)}
+    const gap=ray(a.x,a.y,a.d).findIndex(c=>occ[c])*10+3;
+    a.g.classList.add('bad');lives--;hud();
+    animate(320,k=>move(a,gap*Math.sin(Math.PI*k)));
+    if(!lives)later(()=>panel('All eggs cracked','Take a breath and plan the order.','Try again',start));
+    return;
+  }
+  if(!carried){const n=arrows.filter(x=>x.alive&&free(x)).length,left=arrows.filter(x=>x.alive).length;streak++;maxCombo=Math.max(maxCombo,streak);score+=(10+a.cells.length)*Math.min(streak,5)+(a.gold?100:0);hud();noise(.3,1600,'bandpass',.25);beep(520);
+  if(n===1&&left>3)praise('👀 Incredible Observation! That was the only way out');else if(n<=3&&left>8)praise('🎯 Perfect Precision!');else if(lives===1)praise('🧠 Brilliant Focus on your last egg!');else if(a.cells.length>=12)praise('🔥 What a Smart Move! A giant is out');else if(streak%6===0)praise('🏆 Excellent Strategy!');
+  }else say('🦅 The eagle carried it away!');
+  a.alive=false;const run=game;setTimeout(()=>{const w=run===game&&arrows.find(x=>x.alive&&x.waiting&&free(x));if(w)tap(w,true)},350);
+  arrows.forEach(x=>{if(x.alive&&x.sleep>0){x.badge.lastChild.textContent=--x.sleep;if(!x.sleep){x.badge.remove();x.g.classList.remove('nap')}}});
+  rocks.forEach(o=>{if(o.k){o.label.textContent=--o.k;if(!o.k){occ[o.c]=null;o.g.remove();noise(.35,700,'lowpass',.4)}}});
+  if(a.gold){const won=lives<3;if(won){lives++;hud()}say(won?'✨ Golden snake: one egg back!':'✨ Golden snake escaped!');beep(1320)}a.cells.forEach(c=>occ[c]=null);a.g.classList.add('gone');a.g.classList.remove('bad');
+  if(carried)fly(a);else $('moving').appendChild(a.g),animate(220+a.exit*2,k=>{move(a,a.exit*k*k);if(k===1)a.g.remove()});
+  if(arrows.every(x=>!x.alive)){
+    if(day){save.done[day]=1;store();later(()=>panel('Board cleared','Today’s square is filled in.','See calendar',calendar))}
+    else{save.level=Math.max(save.level,level+1);store();later(()=>panel('Board cleared','Level '+level+' done.','Next level',()=>{level++;start()}))}
+  }
+}
+function later(fn){const g=game;setTimeout(()=>{if(g===game)fn()},800)}
+function panel(h,msg,label,fn){
+  if(h==='Board cleared')tune(523,659,784,1047);else tune(330,247,165);
+  const p=$('panel');p.innerHTML=`<h1>${h}</h1><p>${msg}</p>${scoreCard(h==='Board cleared')}<button>${label}</button>`;p.hidden=false;
+  p.querySelector('button').onclick=fn;
+}
+function calendar(){
+  const now=new Date(),y=now.getFullYear(),m=now.getMonth(),days=new Date(y,m+1,0).getDate(),two=n=>String(n).padStart(2,'0');
+  const months={};Object.keys(save.done).forEach(k=>months[k.slice(0,7)]=(months[k.slice(0,7)]||0)+1);
+  const shelf=Object.entries(months).map(([k,n])=>{const total=new Date(+k.slice(0,4),+k.slice(5),0).getDate();
+    const t=n>=total?'🥇 Gold':n>=15?'🥈 Silver':n>=7?'🥉 Bronze':'';return t&&`${t} ${k}`}).filter(Boolean).join(', ');
+  const p=$('panel');p.hidden=false;
+  p.innerHTML=`<h1>${now.toLocaleString('en',{month:'long',year:'numeric'})}</h1><div class="cal"></div><p>${shelf||'Win 7 days for bronze, 15 for silver, all for gold.'}</p><button>Close</button>`;
+  for(let i=1;i<=days;i++){
+    const key=`${y}-${two(m+1)}-${two(i)}`,b=document.createElement('button');
+    b.textContent=i;b.disabled=i>now.getDate();if(save.done[key])b.className='done';
+    b.onclick=()=>{day=key;start()};p.querySelector('.cal').appendChild(b);
+  }
+  p.lastElementChild.onclick=()=>{if(arrows.every(a=>!a.alive)||!lives){day=null;level=save.level;start()}else p.hidden=true};
+}
+$('daily').onclick=calendar;
+$('eagle').onclick=()=>{if(!eagles||!lives||!$('panel').hidden)return;aiming=!aiming;eagleUI();arm();say(aiming?'🦅 Tap a snake for the eagle to carry away':'')};
+$('snd').onclick=()=>{sound=!sound;$('snd').textContent=sound?'Sound on':'Sound off'};
+$('retry').onclick=start;
+$('prev').onclick=()=>{if(day){day=null;level=save.level}else level--;start()};
+let down=[0,0],z=1,px=0,py=0,moved=0;const fingers=new Map(),view=$('view');
+function settle(){const s=view.clientWidth,h=view.clientHeight,b=parseFloat($('board').style.width)*z,hold=(v,room)=>b<room?(room-b)/2:Math.min(0,Math.max(room-b,v));px=hold(px,s);py=hold(py,h);$('moving').style.transform=$('board').style.transform=`translate(${px}px,${py}px) scale(${z})`}
+let sharpen;
+function zoom(to,cx=view.clientWidth/2,cy=view.clientHeight/2){const left=(view.clientWidth-parseFloat($('board').style.width))/2,next=Math.min(5,Math.max(1,to)),ox=z===1?left:px;px=cx-(cx-ox)*next/z;py=cy-(cy-py)*next/z;z=next;for(const e of[$('board'),$('moving')])e.style.willChange='auto';clearTimeout(sharpen);sharpen=setTimeout(()=>{for(const e of[$('board'),$('moving')])e.style.willChange=''},250);settle()}
+const local=e=>{const r=view.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
+view.addEventListener('pointerdown',e=>{if(!fingers.size){moved=0;down=local(e)}fingers.set(e.pointerId,local(e))});
+addEventListener('pointermove',e=>{const old=fingers.get(e.pointerId);if(!old)return;const now=local(e),other=[...fingers].find(([id])=>id!==e.pointerId);
+  moved=Math.max(moved,Math.hypot(now[0]-down[0],now[1]-down[1]));fingers.set(e.pointerId,now);
+  if(other){moved=99;const o=other[1],was=Math.hypot(old[0]-o[0],old[1]-o[1]),is=Math.hypot(now[0]-o[0],now[1]-o[1]);if(was)zoom(z*is/was,(now[0]+o[0])/2,(now[1]+o[1])/2)}
+  else{px+=now[0]-old[0];py+=now[1]-old[1];settle()}});
+for(const t of['pointerup','pointercancel'])addEventListener(t,e=>fingers.delete(e.pointerId));
+view.addEventListener('click',e=>{if(moved>12){e.stopPropagation();e.preventDefault()}},true);
+view.addEventListener('wheel',e=>{e.preventDefault();zoom(z*(e.deltaY<0?1.15:1/1.15),...local(e))},{passive:false});
+$('in').onclick=()=>zoom(z*1.4);$('out').onclick=()=>zoom(z/1.4);$('fit').onclick=()=>{z=1;px=py=0;settle()};
+start();
+</script>
+</body>
+</html>
